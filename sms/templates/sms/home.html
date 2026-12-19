@@ -1,0 +1,234 @@
+{% extends "sms/base.html" %}
+
+{% block title %}Compose &amp; SMS Log{% endblock %}
+
+{% block content %}
+  <!-- Summary Metrics -->
+  <section class="stats-grid" aria-label="SMS Statistics">
+    <div class="stat-card">
+      <span class="stat-label">Submitted / Sent</span>
+      <span class="stat-value stat-value-success">{{ sent_count }}</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Failed Attempts</span>
+      <span class="stat-value stat-value-error">{{ failed_count }}</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Total Logged</span>
+      <span class="stat-value">{{ sent_count|add:failed_count }}</span>
+    </div>
+  </section>
+
+  <!-- Primary Workspace: Compose Form + Live Preview -->
+  <section id="compose-section" class="workspace-grid" aria-labelledby="compose-heading">
+    <div class="card compose-card">
+      <div class="card-header">
+        <div>
+          <h1 id="compose-heading" class="card-title">Compose SMS</h1>
+          <p class="card-subtitle">Select an SMS provider strategy, enter an international phone number, and send your message.</p>
+        </div>
+      </div>
+
+      <form
+        id="sms-compose-form"
+        method="post"
+        action="{% url 'home' %}"
+        novalidate
+      >
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+          <div class="form-nonfield-errors" role="alert">
+            {% for error in form.non_field_errors %}
+              <p>{{ error }}</p>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        <!-- SMS Provider Strategy Selector -->
+        <div class="form-group">
+          <div class="label-row">
+            <label for="{{ form.provider.id_for_label }}" class="form-label">
+              {{ form.provider.label }}
+            </label>
+            <span class="strategy-tag">Strategy Pattern</span>
+          </div>
+
+          {{ form.provider }}
+
+          {% if form.provider.errors %}
+            <ul class="field-errors" role="alert">
+              {% for error in form.provider.errors %}
+                <li>{{ error }}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+
+          <p id="provider-help" class="form-help">{{ form.provider.help_text }}</p>
+        </div>
+
+        <!-- Recipient Phone Number -->
+        <div class="form-group">
+          <div class="label-row">
+            <label for="{{ form.recipient.id_for_label }}" class="form-label">
+              {{ form.recipient.label }} <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <span id="recipient-status" class="field-badge" aria-live="polite"></span>
+          </div>
+
+          {{ form.recipient }}
+
+          {% if form.recipient.errors %}
+            <ul class="field-errors" role="alert">
+              {% for error in form.recipient.errors %}
+                <li>{{ error }}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+
+          <p id="recipient-help" class="form-help">{{ form.recipient.help_text }}</p>
+        </div>
+
+        <!-- Message Body -->
+        <div class="form-group">
+          <div class="label-row">
+            <label for="{{ form.body.id_for_label }}" class="form-label">
+              {{ form.body.label }} <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <span id="body-counter" class="char-counter" aria-live="polite">
+              0 / 1,600 chars &middot; 1 segment
+            </span>
+          </div>
+
+          {{ form.body }}
+
+          {% if form.body.errors %}
+            <ul class="field-errors" role="alert">
+              {% for error in form.body.errors %}
+                <li>{{ error }}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+
+          <p id="body-help" class="form-help">{{ form.body.help_text }}</p>
+        </div>
+
+        <!-- Form Actions -->
+        <div class="form-actions">
+          <button type="submit" id="send-sms-btn" class="btn btn-primary">
+            <span class="btn-label">Send SMS</span>
+            <span class="btn-spinner" aria-hidden="true"></span>
+          </button>
+          <button type="button" id="clear-form-btn" class="btn btn-secondary">
+            Clear Form
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Live SMS Preview Panel -->
+    <aside class="card preview-card" aria-labelledby="preview-heading">
+      <div class="card-header">
+        <div>
+          <h2 id="preview-heading" class="card-title card-title-sm">Message Preview</h2>
+          <p class="card-subtitle">Live preview of how your message will appear.</p>
+        </div>
+      </div>
+
+      <div class="phone-mockup" aria-live="polite">
+        <div class="phone-top-bar">
+          <span class="phone-recipient-label">To:</span>
+          <span id="preview-recipient" class="phone-recipient-value">+639171234567</span>
+        </div>
+        <div class="phone-screen">
+          <div id="preview-bubble" class="sms-bubble sms-bubble-empty">
+            Your message preview will appear here as you type...
+          </div>
+        </div>
+        <div class="phone-footer">
+          <span id="preview-segments">0 characters &middot; 0 segments</span>
+        </div>
+      </div>
+
+      <div class="info-box">
+        <h3 class="info-box-title">Formatting &amp; Gateway Tips</h3>
+        <ul class="tips-list">
+          <li>Always include the country code with a leading <code>+</code> (e.g., <code>+63</code> for PH, <code>+1</code> for US).</li>
+          <li>Messages over 160 characters are split into 153-character multi-part SMS segments.</li>
+          <li>Use <strong>Sandbox Simulator</strong> for offline/container testing or <strong>Twilio Gateway</strong> for live verified test numbers.</li>
+        </ul>
+      </div>
+    </aside>
+  </section>
+
+  <!-- Recent Message Log -->
+  <section id="log-section" class="card log-card" aria-labelledby="log-heading">
+    <div class="card-header log-header">
+      <div>
+        <h2 id="log-heading" class="card-title">Recent SMS Message Log</h2>
+        <p class="card-subtitle">Showing up to the 25 most recent send attempts stored in the database.</p>
+      </div>
+      <div class="filter-tabs" role="navigation" aria-label="Filter SMS log by status">
+        <a href="{% url 'home' %}#log-section" class="filter-tab {% if status_filter == 'all' %}is-active{% endif %}">All</a>
+        <a href="{% url 'home' %}?status=sent#log-section" class="filter-tab {% if status_filter == 'sent' %}is-active{% endif %}">Sent</a>
+        <a href="{% url 'home' %}?status=failed#log-section" class="filter-tab {% if status_filter == 'failed' %}is-active{% endif %}">Failed</a>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="log-table">
+        <thead>
+          <tr>
+            <th scope="col">Recipient</th>
+            <th scope="col">Message</th>
+            <th scope="col">Provider</th>
+            <th scope="col">Status</th>
+            <th scope="col">Details / Ref</th>
+            <th scope="col">Time</th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in history %}
+            <tr>
+              <td class="cell-recipient">{{ m.recipient }}</td>
+              <td class="cell-message">{{ m.body }}</td>
+              <td>
+                <span class="provider-pill provider-{{ m.provider }}">
+                  {{ m.get_provider_display }}
+                </span>
+              </td>
+              <td>
+                <span class="status-pill status-{{ m.status }}">
+                  {{ m.get_status_display }}
+                </span>
+              </td>
+              <td class="cell-error">
+                {% if m.error_message %}
+                  {{ m.error_message }}
+                {% elif m.provider_sid %}
+                  <code class="sid-code">{{ m.provider_sid }}</code>
+                {% else %}
+                  <span class="text-muted">&mdash;</span>
+                {% endif %}
+              </td>
+              <td class="cell-time">{{ m.created_at|date:"M d, Y H:i" }}</td>
+              <td class="cell-action">
+                <form method="post" action="{% url 'delete_message' m.pk %}" class="inline-delete-form">
+                  {% csrf_token %}
+                  <button type="submit" class="btn-delete" title="Delete log entry">Delete</button>
+                </form>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="7" class="empty-state">
+                No SMS messages match this view yet. Compose a message above to get started.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}

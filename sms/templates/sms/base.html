@@ -1,0 +1,70 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}SMS Sender{% endblock %} | IT 120</title>
+  <link rel="stylesheet" href="{% static 'sms/css/style.css' %}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="{% url 'home' %}" class="brand">
+        <span class="brand-badge" aria-hidden="true">SMS</span>
+        <span class="brand-text">
+          <span class="brand-title">SMS Sender</span>
+          <span class="brand-subtitle">IT 120 &middot; Dockerized Django Application</span>
+        </span>
+      </a>
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a href="#compose-section" class="nav-link">Compose</a>
+        <a href="#log-section" class="nav-link">Message Log</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    {% if messages %}
+      <section class="notifications" aria-label="Notifications" aria-live="polite">
+        {% for message in messages %}
+          <div
+            class="alert alert-{{ message.level_tag|default:'info' }}"
+            role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}"
+          >
+            <span class="alert-indicator" aria-hidden="true"></span>
+            <div class="alert-body">
+              <strong class="alert-title">
+                {% if message.level_tag == "success" %}Success
+                {% elif message.level_tag == "error" %}Error
+                {% elif message.level_tag == "warning" %}Attention
+                {% else %}Notice{% endif %}
+              </strong>
+              <p class="alert-text">{{ message }}</p>
+            </div>
+            <button
+              type="button"
+              class="alert-close"
+              aria-label="Dismiss notification"
+              data-dismiss-alert
+            >&times;</button>
+          </div>
+        {% endfor %}
+      </section>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>Django SMS Sender System &mdash; IT 120 Final Project (Strategy Pattern + Docker)</p>
+      <p class="footer-note">Submission confirms provider acceptance, not carrier delivery.</p>
+    </div>
+  </footer>
+
+  <script src="{% static 'sms/js/sms_form.js' %}" defer></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>
